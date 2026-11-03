@@ -12,6 +12,7 @@ BASE = "https://optionscope.preview.emergentagent.com"
 OUT = Path("/app/backend/store_screenshots")
 DEVICES = {  # css viewport x scale = required pixels
     "iphone": {"viewport": {"width": 402, "height": 874}, "scale": 3, "size": (1206, 2622)},
+    "iphone-1179x2556": {"viewport": {"width": 393, "height": 852}, "scale": 3, "size": (1179, 2556)},
     "ipad": {"viewport": {"width": 1032, "height": 1376}, "scale": 2, "size": (2064, 2752)},
 }
 EMAIL, PASSWORD = "lingesa4@gmail.com", "Linges1@12"

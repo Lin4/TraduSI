@@ -275,3 +275,4 @@ Research-first, transparent, trust-driven AI intelligence platform. AI acts as a
 
 ## Update (Oct 2026) - App Store screenshots
 - scripts/store_screens.py (Playwright, logs in as admin) renders 5 real app screens per device: iPhone Dynamic Island medium 1206x2622 (402x874 @3x) and iPad 13-inch 2064x2752 (1032x1376 @2x), RGB PNG (no alpha). Output /app/backend/store_screenshots (+ zips, index.html), served at /api/store-screenshots/. Re-run: `python3 /app/scripts/store_screens.py all`.
+- Added second accepted iPhone medium size 1179x2556 (393x852 @3x; device key iphone-1179x2556). Download page/zips rebuilt by scripts/store_index.py. Apple spec confirms the medium Dynamic Island slot accepts 1206x2622 and 1179x2556 portrait.
