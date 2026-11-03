@@ -272,3 +272,6 @@ Research-first, transparent, trust-driven AI intelligence platform. AI acts as a
 - Board moved to its own collection `optiiq_board` (the published old app keeps writing legacy `valuation_board`); refresh lease locks.board_refresh (one server refreshes at a time); background jobs (board + universe warm-up) pause above market.BACKGROUND_CAP=30 Finnhub calls/min; identical in-flight provider calls are shared; 403 (not-in-plan) endpoints skipped.
 - Foreign US listings (profile currency != USD, e.g. SKHY=SK hynix KRW, TSM TWD, NVO DKK, ASML EUR): optiiq.listing_scale converts home-currency per-share figures to the listing via price / (P/E x EPS) (fallback P/S, P/B); applied to OptiIQ and to the long-term page figures (EPS, estimate, 52w, market cap, scenario model); home filings hidden. US stocks never converted (IBKR/CVNA have odd provider P/Es). UI note optiiq-listing-note.
 - Analyze run() ignores results from an older run (race fix).
+
+## Update (Oct 2026) - App Store screenshots
+- scripts/store_screens.py (Playwright, logs in as admin) renders 5 real app screens per device: iPhone Dynamic Island medium 1206x2622 (402x874 @3x) and iPad 13-inch 2064x2752 (1032x1376 @2x), RGB PNG (no alpha). Output /app/backend/store_screenshots (+ zips, index.html), served at /api/store-screenshots/. Re-run: `python3 /app/scripts/store_screens.py all`.

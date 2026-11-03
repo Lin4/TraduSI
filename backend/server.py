@@ -1,6 +1,7 @@
 """TraduSI backend - Option & Stock Screening."""
 from fastapi import FastAPI, APIRouter, HTTPException, Header, Request, UploadFile, File
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -1481,6 +1482,9 @@ assistant.register(api_router, db=db, get_user=get_user_from_token, access_for=b
 
 
 app.include_router(api_router)
+# App Store screenshots made from the running app (scripts/store_screens.py), for download
+(ROOT_DIR / "store_screenshots").mkdir(exist_ok=True)
+app.mount("/api/store-screenshots", StaticFiles(directory=ROOT_DIR / "store_screenshots", html=True), name="store-screenshots")
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
