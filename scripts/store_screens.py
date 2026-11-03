@@ -1,21 +1,59 @@
 """App Store screenshots from the running app: iPhone with Dynamic Island (medium) 1206x2622 and iPad 13-inch 2064x2752.
-Usage: python /app/scripts/store_screens.py [iphone|ipad|all] [preview]
+Usage: python /app/scripts/store_screens.py [iphone|iphone-1179x2556|ipad|all] [preview]
 """
 import asyncio
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from playwright.async_api import async_playwright
 
 BASE = "https://optionscope.preview.emergentagent.com"
 OUT = Path("/app/backend/store_screenshots")
-DEVICES = {  # css viewport x scale = required pixels
-    "iphone": {"viewport": {"width": 402, "height": 874}, "scale": 3, "size": (1206, 2622)},
-    "iphone-1179x2556": {"viewport": {"width": 393, "height": 852}, "scale": 3, "size": (1179, 2556)},
+DEVICES = {  # css viewport x scale = required pixels. iPhones: app area below the status bar, above the home indicator (pt)
+    "iphone": {"viewport": {"width": 402, "height": 874}, "scale": 3, "size": (1206, 2622), "chrome": {"top": 62, "bottom": 34}},
+    "iphone-1179x2556": {"viewport": {"width": 393, "height": 852}, "scale": 3, "size": (1179, 2556), "chrome": {"top": 59, "bottom": 34}},
     "ipad": {"viewport": {"width": 1032, "height": 1376}, "scale": 2, "size": (2064, 2752)},
 }
 EMAIL, PASSWORD = "lingesa4@gmail.com", "Linges1@12"
+FONT = "/root/.fonts/Inter-SemiBold.ttf"
+
+
+def _mix(a, b, t):
+    return tuple(round(x * t + y * (1 - t)) for x, y in zip(a, b))
+
+
+def iphone_chrome(app: Image.Image, d) -> Image.Image:
+    """Full iPhone screen: iOS status bar (9:41, signal, Wi-Fi, battery) around the Dynamic Island, the app, home indicator."""
+    s, (W, H) = d["scale"], d["size"]
+    top, bottom = d["chrome"]["top"] * s, d["chrome"]["bottom"] * s
+    bg, bg_low = app.getpixel((W // 2, 1)), app.getpixel((W // 2, app.height - 2))
+    out = Image.new("RGB", (W, H), bg)
+    out.paste(Image.new("RGB", (W, bottom), bg_low), (0, H - bottom))
+    out.paste(app, (0, top))
+    dr = ImageDraw.Draw(out)
+    ink = (0, 0, 0) if sum(bg) / 3 > 140 else (255, 255, 255)
+    dim = _mix(ink, bg, 0.4)
+    iw, ih, iy = 126 * s, 37 * s, 11 * s  # Dynamic Island
+    dr.rounded_rectangle(((W - iw) // 2, iy, (W + iw) // 2, iy + ih), radius=ih // 2, fill=(0, 0, 0))
+    cy = iy + ih / 2
+    ear = (W - iw) / 4  # centre of the space left / right of the island
+    dr.text((ear + 4 * s, cy), "9:41", font=ImageFont.truetype(FONT, 17 * s), fill=ink, anchor="mm")
+    x = W - ear - 36 * s
+    base = cy + 5.5 * s
+    for i, h in enumerate((4, 6.5, 9, 11.5)):  # signal bars
+        bx = x + i * 4.5 * s
+        dr.rounded_rectangle((bx, base - h * s, bx + 3 * s, base), radius=s, fill=ink)
+    wx = x + 18 * s + 8.5 * s  # Wi-Fi fan, pointing up from its base
+    for r, col in ((11.5, ink), (9, bg), (7.5, ink), (5, bg), (3.5, ink)):
+        dr.pieslice((wx - r * s, base - r * s, wx + r * s, base + r * s), 225, 315, fill=col)
+    bx = wx + 8.5 * s + 6 * s  # battery
+    dr.rounded_rectangle((bx, cy - 6 * s, bx + 25 * s, cy + 6 * s), radius=3.5 * s, outline=dim, width=max(1, int(s)))
+    dr.rounded_rectangle((bx + 2 * s, cy - 4 * s, bx + 23 * s, cy + 4 * s), radius=2 * s, fill=ink)
+    dr.rounded_rectangle((bx + 26 * s, cy - 2 * s, bx + 27.5 * s, cy + 2 * s), radius=s, fill=dim)
+    hw, hh = 134 * s, 5 * s  # home indicator
+    dr.rounded_rectangle(((W - hw) // 2, H - 8 * s - hh, (W + hw) // 2, H - 8 * s), radius=hh // 2, fill=ink)
+    return out
 
 
 async def painted(page):
@@ -25,10 +63,13 @@ async def painted(page):
 
 
 async def shot(page, name, device):
+    d = DEVICES[device]
     raw = OUT / f"_{device}_{name}.png"
     await page.screenshot(path=str(raw), full_page=False)
     img = Image.open(raw).convert("RGB")  # App Store: no alpha channel
-    assert img.size == DEVICES[device]["size"], img.size
+    if "chrome" in d:
+        img = iphone_chrome(img, d)
+    assert img.size == d["size"], img.size
     final = OUT / f"{device}-{name}.png"
     img.save(final, "PNG")
     raw.unlink()
@@ -85,9 +126,12 @@ async def main(which, preview):
     OUT.mkdir(exist_ok=True)
     async with async_playwright() as p:
         browser = await p.chromium.launch()
-        for device in (["iphone", "ipad"] if which == "all" else [which]):
+        for device in (list(DEVICES) if which == "all" else [which]):
             d = DEVICES[device]
-            ctx = await browser.new_context(viewport=d["viewport"], device_scale_factor=d["scale"], is_mobile=True, has_touch=True)
+            vp = dict(d["viewport"])
+            if "chrome" in d:  # the app fills the screen between the status bar and the home indicator, like on the phone
+                vp["height"] -= d["chrome"]["top"] + d["chrome"]["bottom"]
+            ctx = await browser.new_context(viewport=vp, device_scale_factor=d["scale"], is_mobile=True, has_touch=True)
             page = await ctx.new_page()
             if preview:
                 await page.goto(BASE)
