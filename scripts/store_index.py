@@ -8,11 +8,14 @@ from PIL import Image
 os.chdir("/app/backend/store_screenshots")
 files = sorted(glob.glob("*.png"))
 groups = [
-    ("iPhone with Dynamic Island (medium display) - 1206 x 2622", "iphone-1206x2622.zip",
+    ("App Store ready - iPhone with Dynamic Island (medium display) - 1179 x 2556", "appstore-iphone-1179x2556.zip",
+     lambda f: f.startswith("appstore-iphone-")),
+    ("App Store ready - iPad 13-inch display - 2064 x 2752", "appstore-ipad-2064x2752.zip", lambda f: f.startswith("appstore-ipad-")),
+    ("Plain app screens - iPhone with Dynamic Island (medium display) - 1206 x 2622", "iphone-1206x2622.zip",
      lambda f: f.startswith("iphone-") and not f.startswith("iphone-1179")),
-    ("iPhone with Dynamic Island (medium display) - 1179 x 2556 (same slot, other accepted size)", "iphone-1179x2556.zip",
+    ("Plain app screens - iPhone with Dynamic Island (medium display) - 1179 x 2556", "iphone-1179x2556.zip",
      lambda f: f.startswith("iphone-1179")),
-    ("iPad 13-inch display - 2064 x 2752", "ipad-2064x2752.zip", lambda f: f.startswith("ipad-")),
+    ("Plain app screens - iPad 13-inch display - 2064 x 2752", "ipad-2064x2752.zip", lambda f: f.startswith("ipad-")),
 ]
 html = []
 for title, zname, match in groups:
