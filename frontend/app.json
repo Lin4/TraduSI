@@ -12,7 +12,8 @@
       "bundleIdentifier": "com.optiiq.app",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Record voice queries to analyze stocks hands-free"
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -65,7 +66,8 @@
           "microphonePermission": "Record voice queries to analyze stocks hands-free"
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true

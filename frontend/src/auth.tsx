@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { api, saveToken, getToken, clearToken } from "./api";
 
 export type User = {
@@ -10,11 +11,14 @@ export type User = {
   questionnaire_complete?: boolean;
   consent_signed?: boolean;
   questionnaire?: Record<string, any>;
-  auth_method?: "email" | "google";
+  auth_method?: "email" | "google" | "apple";
+  ai_consent?: { granted: boolean; at?: string };
   created_at?: string;
   is_admin?: boolean;
   access?: { tier: string; source?: string | null; trial_days_left?: number; trial_ends_at?: string; renews_at?: string | null };
 };
+
+export type AppleSignIn = { identity_token: string; authorization_code?: string | null; full_name?: string | null; email?: string | null };
 
 export type SignupPending = { email: string; resend_in: number; expires_in: number; attempts_left: number };
 
@@ -28,6 +32,8 @@ type AuthCtx = {
   resetPassword: (email: string, code: string, newPassword: string) => Promise<void>;
   resendSignupCode: (email: string) => Promise<SignupPending>;
   exchangeSessionId: (session_id: string) => Promise<void>;
+  signInApple: (p: AppleSignIn) => Promise<void>;
+  deleteAccount: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -93,6 +99,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await refresh();
   };
 
+  const signInApple = async (p: AppleSignIn) => {
+    const r = await api("/api/auth/apple", { method: "POST", body: JSON.stringify(p) });
+    await saveToken(r.session_token);
+    setUser(r.user);
+    await refresh();
+  };
+
+  // Permanently deletes the account and its data on the server, then signs out.
+  const deleteAccount = async () => {
+    await api("/api/account/delete", { method: "POST", body: JSON.stringify({ confirm: "DELETE" }) });
+    await AsyncStorage.setItem("account_deleted", "1"); // sign-in screen confirms it once
+    await clearToken();
+    setUser(null);
+  };
+
   const signOut = async () => {
     try { await api("/api/auth/logout", { method: "POST" }); } catch {}
     await clearToken();
@@ -100,7 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ user, loading, refresh, signInEmail, signUpEmail, verifySignup, resetPassword, resendSignupCode, exchangeSessionId, signOut }}>
+    <Ctx.Provider value={{ user, loading, refresh, signInEmail, signUpEmail, verifySignup, resetPassword, resendSignupCode, exchangeSessionId, signInApple, deleteAccount, signOut }}>
       {children}
     </Ctx.Provider>
   );

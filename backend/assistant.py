@@ -14,6 +14,7 @@ from fastapi import Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+import privacy
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
 
 EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY", "")
@@ -122,6 +123,7 @@ def register(router, *, db, get_user, access_for, ticker_context, user_context, 
     @router.post("/assistant/chat")
     async def chat(req: ChatReq, authorization: Optional[str] = Header(default=None)):
         user = await get_user(authorization)
+        privacy.require_ai(user)  # the user allowed sending their question and trading data to Claude
         u = await usage(user)
         if u["limit"] <= 0:
             raise HTTPException(403, "Ask AI is part of the Advance and Expert plans.")

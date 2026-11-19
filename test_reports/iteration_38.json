@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the Apple App Review fixes end to end on backend and frontend (390x844 web preview). Backend: 10/10 pytest pass. Apple garbage token returns 401 with the correct message, a too-short token returns 422, /auth/guest returns 404, ai_consent is null for new users and {granted,at,version} once set. Without consent, chat, explain, tts and stt all return 403, and stock-analysis returns 200 with ai_consent_required=true. With consent granted, a real Claude summary comes back. The privacy policy names Anthropic/Claude, ElevenLabs and Emergent, with no guest wording. Account delete returns 400 for a wrong confirm; DELETE wipes users/watchlist/alerts/sessions, keeps payment_transactions, and the token then returns 401. Frontend: every requested flow passed (login without a guest link, redirect when signed out, Ask AI consent card with Not now/Allow, Profile Privacy & data toggles, privacy page, delete-account screen and a full UI deletion of a throwaway user, ai-off-note on Discover/Options/Swing with Allow then AI summary, Upgrade Terms/Privacy links, tab regression). One HIGH security issue found by code review in apple_auth.py (account linking uses a client-supplied email). lin.kandasamy ai_consent restored to granted:false.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/auth/apple", "issue": "SECURITY: email = claims.get('email') or req.email. When Apple's verified token has no email claim, the CLIENT-SUPPLIED req.email is used to find an existing account and link apple_sub to it (apple_auth.py:87-92). Anyone with a valid Apple token for this app could take over any email/password or Google account by sending the victim's email. Only link on claims['email'] (and ideally only when claims.email_verified is true). Use req.email only as a display/new-account email, never for linking.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/account/delete", "issue": "auth_codes rows (_id 'password_reset:<uid>' / 'email_change:<uid>') are not removed, and neither is the 'payments' collection if it holds personal data. Small leftover personal data (privacy.py:62-68)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "AI consent modal (Discover/Analyze)", "issues": ["The Allow button sits below the fold in the bottom sheet at 390x844 (y≈862), so the user has to scroll to reach Allow. Acceptable, but consider a sticky footer for Allow/Not now."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter42_app_review_noguest.py", "/app/backend/tests/_mk_throwaway.py", "/app/test_reports/pytest/iter42.xml"],
+  "action_items": [
+    "HIGH: In apple_auth.py, link existing accounts by email ONLY when the email comes from the verified token claims (claims['email'], with email_verified true). Never link using req.email.",
+    "Minor: in account deletion, also delete auth_codes for the user (_id regex ^(password_reset|email_change):<uid>$) and review the 'payments' collection.",
+    "Note: test_iter41_app_review_fixes.py still contains obsolete guest tests (TestGuest) that will now fail. Delete them or replace them with test_iter42_app_review_noguest.py."
+  ],
+  "critical_code_review_comments": [
+    "AI gating is consistent on the server: assistant.py:126, server.py:651 (explain), 921 (stock-analysis fallback), 1294/1300 (tts/stt). call_claude is used only in those gated paths.",
+    "Frontend: AI work is wrapped in useAIGate (scan explain, analyze, mic/speak). Discover only calls explain automatically when ai.granted is true.",
+    "app.json has ios.usesAppleSignIn and the expo-apple-authentication plugin. Google is hidden on iOS via Platform.OS. No deprecated expo packages (expo-av, expo-barcode-scanner, expo-background-fetch) found.",
+    "Creating files under /app/backend triggers a WatchFiles reload, and backend startup takes about 2 min, so logins hang meanwhile. Keep that in mind when testing."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter42_app_review_noguest.py (new)", "/app/backend/tests/_mk_throwaway.py (new helper)"],
+  "success_rate": {"backend": "100% (10/10 functional tests); 1 HIGH security issue from code review", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Created throwaway users (delivered+deltest*/uidel*@resend.dev, name TEST_Del/TEST_UIDel) and deleted them by user_id. 0 leftovers. lin.kandasamy ai_consent toggled during tests and restored to granted:false.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use test_iter42_app_review_noguest.py (run with -n0 for printed output). Use _mk_throwaway.py make|check|drop <uid> for UI deletion tests. The consent modal's Allow button needs about 1.5s for the slide animation before clicking. Restore lin.kandasamy consent to false after tests.",
+  "rca_of_issue": "Apple linking: apple_auth.py:87 falls back to the untrusted request body email, and lines 89-92 then attach apple_sub to whatever account owns that email. Fix: trusted_email = claims.get('email') if str(claims.get('email_verified')).lower() in ('true','1') else None; link only on trusted_email."
+}

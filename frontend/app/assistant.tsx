@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, Pressable, TextInput, FlatList, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, TextInput, FlatList, ActivityIndicator, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -12,6 +12,7 @@ import { usePlan } from "@/src/plans";
 import { Button } from "@/src/Button";
 import { ToastHost, toast } from "@/src/Toast";
 import { colors, spacing, radius, themedStyles, useTheme } from "@/src/theme";
+import { AIConsentCard, useAIConsent } from "@/src/aiConsent";
 
 type Mode = "quick" | "deep";
 const MODE_LABEL: Record<Mode, string> = { quick: "Claude Sonnet 5.5", deep: "Claude Opus 5.5" };
@@ -46,6 +47,13 @@ export default function Assistant() {
   const [histLoading, setHistLoading] = useState(false);
   const list = useRef<FlatList<ChatMsg>>(null);
   const allowed = plan.features.ai_chat_per_day > 0;
+  const ai = useAIConsent();
+  const [consentBusy, setConsentBusy] = useState(false);
+  const allowAI = async () => {
+    setConsentBusy(true);
+    try { await ai.setConsent(true); } catch (e: any) { toast(e.message || "Couldn't save your choice", "error"); }
+    finally { setConsentBusy(false); }
+  };
 
   const loadChats = useCallback(async () => {
     setHistLoading(true);
@@ -162,6 +170,19 @@ export default function Assistant() {
     );
   }
 
+  if (!ai.granted) {
+    return (
+      <View style={styles.root}>
+        {header}
+        <ScrollView contentContainerStyle={[styles.consent, { paddingBottom: insets.bottom + spacing.xl }]}>
+          <AIConsentCard onAllow={allowAI} busy={consentBusy}
+            onDecline={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))} />
+        </ScrollView>
+        <ToastHost />
+      </View>
+    );
+  }
+
   const left = usage ? Math.max(0, usage.limit - usage.used) : null;
   const deepLeft = usage ? Math.max(0, usage.deep_limit - usage.deep_used) : null;
 
@@ -264,6 +285,7 @@ const styles = themedStyles((colors) => ({
   input: { flex: 1, minHeight: 44, maxHeight: 120, backgroundColor: colors.surfaceTertiary, borderRadius: 22, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.lg, paddingTop: 12, paddingBottom: 12, fontSize: 15, color: colors.onSurface },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brandPrimary, alignItems: "center", justifyContent: "center" },
   disclaimer: { fontSize: 10, color: colors.muted, textAlign: "center", marginTop: 6 },
+  consent: { paddingHorizontal: spacing.xl },
   locked: { flex: 1, padding: spacing.xl, justifyContent: "center", alignItems: "stretch", gap: spacing.md },
   lockBadge: { alignSelf: "center", width: 56, height: 56, borderRadius: 28, backgroundColor: colors.brandSecondary, alignItems: "center", justifyContent: "center" },
   lockTitle: { fontSize: 22, fontWeight: "800", color: colors.onSurface, textAlign: "center" },

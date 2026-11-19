@@ -103,6 +103,8 @@ function useSubscriptionContext() {
     rcTier,
     identityReady,
     isLoading: customerInfoQuery.isLoading || offeringsQuery.isLoading,
+    isFetching: offeringsQuery.isFetching,
+    reload: () => { offeringsQuery.refetch(); customerInfoQuery.refetch(); },
     purchase: purchaseMutation.mutateAsync,
     restore: restoreMutation.mutateAsync,
     isPurchasing: purchaseMutation.isPending,

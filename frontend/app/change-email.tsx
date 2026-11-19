@@ -28,7 +28,8 @@ export default function ChangeEmail() {
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [wait, setWait] = useCountdown(0);
-  const google = user?.auth_method === "google";
+  const google = user?.auth_method === "google" || user?.auth_method === "apple"; // email managed by Google / Apple
+  const provider = user?.auth_method === "apple" ? "Apple" : "Google";
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/profile" as any));
 
@@ -99,7 +100,7 @@ export default function ChangeEmail() {
             <>
               <Text style={styles.title}>Change email</Text>
               <Text testID="chg-google-note" style={styles.subtitle}>
-                You sign in with Google, so your email (<Text style={styles.email}>{user?.email}</Text>) is managed by your Google account and can&apos;t be changed here.
+                You sign in with {provider}, so your email (<Text style={styles.email}>{user?.email}</Text>) is managed by your {provider} account and can&apos;t be changed here.
               </Text>
               <Button testID="chg-close" label="Back to profile" variant="ghost" onPress={close} />
             </>

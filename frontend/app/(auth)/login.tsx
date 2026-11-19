@@ -1,5 +1,7 @@
-import React, { useState } from "react";
-import { View, Text, KeyboardAvoidingView, Platform, ScrollView, Pressable } from "react-native";
+import React, { useEffect, useState } from "react";
+import { View, Text, KeyboardAvoidingView, Platform, ScrollView, Pressable, ActivityIndicator } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as AppleAuthentication from "expo-apple-authentication";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Link, useRouter } from "expo-router";
 import * as Linking from "expo-linking";
@@ -12,15 +14,42 @@ import { Input } from "@/src/Input";
 import { ToastHost, toast } from "@/src/Toast";
 import { colors, spacing, radius, themedStyles, useTheme } from "@/src/theme";
 
+// iPhone: Sign in with Apple (Face ID / Touch ID) instead of Google (App Store guideline 4.8). Android & web keep Google.
+const SHOW_GOOGLE = Platform.OS !== "ios";
+
 export default function Login() {
-  useTheme();
+  const { scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { signInEmail, exchangeSessionId } = useAuth();
+  const { signInEmail, exchangeSessionId, signInApple } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [gLoading, setGLoading] = useState(false);
+  const [aLoading, setALoading] = useState(false);
+  const [appleOk, setAppleOk] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === "ios") AppleAuthentication.isAvailableAsync().then(setAppleOk).catch(() => {});
+    AsyncStorage.getItem("account_deleted").then((v) => {
+      if (v) { AsyncStorage.removeItem("account_deleted"); toast("Your account and its data were deleted", "success"); }
+    }).catch(() => {});
+  }, []);
+
+  const onApple = async () => {
+    try {
+      const c = await AppleAuthentication.signInAsync({
+        requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+      });
+      if (!c.identityToken) throw new Error("Apple didn't return a sign-in token. Please try again.");
+      setALoading(true);
+      const full_name = [c.fullName?.givenName, c.fullName?.familyName].filter(Boolean).join(" ") || null;
+      await signInApple({ identity_token: c.identityToken, authorization_code: c.authorizationCode, full_name, email: c.email });
+    } catch (e: any) {
+      if (e?.code !== "ERR_REQUEST_CANCELED") toast(e?.message || "Apple sign-in failed", "error");
+    } finally { setALoading(false); }
+  };
+
 
   const onLogin = async () => {
     if (!email || !password) { toast("Enter email and password", "error"); return; }
@@ -82,17 +111,33 @@ export default function Login() {
               <Text style={styles.link}>Forgot password?</Text>
             </Pressable>
             <Button testID="login-submit" label="Sign in" onPress={onLogin} loading={loading} />
-            <View style={styles.dividerRow}>
-              <View style={styles.divider} /><Text style={styles.or}>or</Text><View style={styles.divider} />
-            </View>
-            <Button
-              testID="login-google"
-              label="Continue with Google"
-              variant="ghost"
-              loading={gLoading}
-              onPress={onGoogle}
-              icon={<Icon name="chrome" size={18} color={colors.brandPrimary} />}
-            />
+            {appleOk || SHOW_GOOGLE ? (
+              <View style={styles.dividerRow}>
+                <View style={styles.divider} /><Text style={styles.or}>or</Text><View style={styles.divider} />
+              </View>
+            ) : null}
+            {appleOk ? (
+              aLoading ? <View style={styles.appleBusy}><ActivityIndicator color={colors.brandPrimary} /></View> : (
+                <AppleAuthentication.AppleAuthenticationButton
+                  testID="login-apple"
+                  buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                  buttonStyle={scheme === "dark" ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+                  cornerRadius={radius.md}
+                  style={styles.appleBtn}
+                  onPress={onApple}
+                />
+              )
+            ) : null}
+            {SHOW_GOOGLE ? (
+              <Button
+                testID="login-google"
+                label="Continue with Google"
+                variant="ghost"
+                loading={gLoading}
+                onPress={onGoogle}
+                icon={<Icon name="chrome" size={18} color={colors.brandPrimary} />}
+              />
+            ) : null}
           </View>
 
           <View style={styles.footer}>
@@ -137,5 +182,7 @@ const styles = themedStyles((colors) => ({
   footer: { flexDirection: "row", justifyContent: "center", marginTop: spacing.xl },
   footerText: { color: colors.muted },
   link: { color: colors.brandPrimary, fontWeight: "700" },
+  appleBtn: { width: "100%", height: 52 },
+  appleBusy: { height: 52, alignItems: "center", justifyContent: "center" },
   forgot: { alignSelf: "flex-end", marginTop: -spacing.sm, marginBottom: spacing.lg, minHeight: 32, justifyContent: "center" },
 }));

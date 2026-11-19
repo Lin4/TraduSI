@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -13,6 +13,7 @@ import { Sparkline, Badge } from "@/src/parts";
 import { LoadingSkeleton } from "@/src/charts";
 import { colors, spacing, radius, themedStyles, useTheme } from "@/src/theme";
 import { PlanGate, usePlan, LockedFeature } from "@/src/plans";
+import { useAIGate, AIOffNote } from "@/src/aiConsent";
 import { AnnouncementBanner } from "@/src/Announcements";
 import { OptiScorePill } from "@/src/quality";
 import { money } from "@/src/quantcharts";
@@ -53,6 +54,8 @@ function Discover() {
   const [locked, setLocked] = useState<Record<string, boolean>>({});
   const [levelLabel, setLevelLabel] = useState("");
   const plan = usePlan();
+  const ai = useAIGate();
+  const lastCtx = useRef("");
   const [scansToday, setScansToday] = useState(0);
   const [view, setView] = useState<ResultView>(DEFAULT_VIEW);
   const changeView = (v: ResultView) => { setView(v); AsyncStorage.setItem(VIEW_KEY, JSON.stringify(v)).catch(() => {}); };
@@ -102,7 +105,8 @@ function Discover() {
         : await api("/api/screener/best-options", { method: "POST", body: JSON.stringify({ ...base, period, custom_days: period === "custom" ? parseInt(customDays) : null }) });
       setResults(r.results || []); setStats(r.stats);
       if (r.scans_today != null) setScansToday(r.scans_today);
-      if (plan.features.ai_explain) explain(r.results || [], `${PROFILE_INFO[f.profile].title}, ${mode === "find" ? exp : period} horizon, ${accountLabel(f.account_type)} account`);
+      lastCtx.current = `${PROFILE_INFO[f.profile].title}, ${mode === "find" ? exp : period} horizon, ${accountLabel(f.account_type)} account`;
+      if (plan.features.ai_explain && ai.granted) explain(r.results || [], lastCtx.current); // nothing goes to AI before the user allows it
     } catch (e: any) { toast(e.message || "Failed", "error"); }
     finally { setLoading(false); }
   };
@@ -195,6 +199,10 @@ function Discover() {
             <Text style={styles.emptyText}>No setups passed your filters. Loosen max loss, probability or liquidity under &quot;Fine-tune risk numbers&quot;.</Text>
           </View>
         ) : null}
+        {plan.features.ai_explain && !ai.granted && results.length ? (
+          <AIOffNote text="AI explanations are off. Nothing is sent to an AI service until you allow it."
+            onPress={() => ai.run(() => explain(results, lastCtx.current))} />
+        ) : null}
         {aiLoading && !summary ? <Text style={styles.stats}>AI is writing explanations…</Text> : null}
         {summary ? (
           <View style={styles.ai}>
@@ -257,6 +265,7 @@ function Discover() {
           </Pressable>
         ))}
       </ScrollView>
+      {ai.modal}
       <ToastHost />
     </View>
   );

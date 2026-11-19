@@ -301,4 +301,4 @@ def register(api_router, *, db, get_user: Callable, logger):
         await log_plan_event(db, user["user_id"], "free", "user")
         return {"ok": True}
 
-    return {"bump_scan": bump_scan, "scans_today": scans_today}
+    return {"bump_scan": bump_scan, "scans_today": scans_today, "cancel_sub": _cancel_sub}

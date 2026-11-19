@@ -12,6 +12,7 @@ import { ToastHost, toast } from "@/src/Toast";
 import { PLAN_CARDS, FREE_CARD, usePlan, tierLabel } from "@/src/plans";
 import { useSubscription, rcEnabled, rcSimulated, PACKAGE_TIER } from "@/src/revenuecat";
 import { colors, spacing, radius, themedStyles, useTheme } from "@/src/theme";
+import { PRIVACY_URL, TERMS_URL, openLink } from "@/src/legal";
 
 type PlanId = "simple" | "advance" | "expert";
 
@@ -132,9 +133,21 @@ export default function Upgrade() {
         <Text style={styles.section}>Pay with</Text>
         {showApple ? (
           <View>
-            <Button testID="pay-apple" label={rcPackage ? `Subscribe with Apple · ${rcPackage.product.priceString}/mo` : "App Store options unavailable right now"}
-              onPress={() => setConfirm(rcPackage)} loading={sub.isPurchasing} disabled={!rcPackage || !sub.identityReady} />
+            {rcPackage ? (
+              <Button testID="pay-apple" label={`Subscribe with Apple · ${rcPackage.product.priceString}/mo`}
+                onPress={() => setConfirm(rcPackage)} loading={sub.isPurchasing} disabled={!sub.identityReady} />
+            ) : sub.isLoading || sub.isFetching ? (
+              <Button testID="pay-apple-loading" label="Loading App Store prices…" loading disabled />
+            ) : (
+              <View testID="apple-unavailable" style={styles.unavail}>
+                <Text style={styles.featText}>Couldn&apos;t load App Store subscriptions. Check your internet connection and try again.</Text>
+                <Button testID="apple-retry" label="Try again" variant="ghost" onPress={sub.reload} style={{ marginTop: spacing.sm }} />
+              </View>
+            )}
             {!sub.identityReady && rcPackage ? <Text style={styles.warn}>Linking your account to the App Store…</Text> : null}
+            <Text testID="apple-terms" style={styles.hint}>
+              Payment is charged to your Apple ID when you confirm. Plans renew every month at the price shown unless cancelled at least 24 hours before the end of the current period. Manage or cancel in Settings › your name › Subscriptions.
+            </Text>
             <Pressable testID="restore-purchases" onPress={restore} style={styles.link}><Text style={styles.linkText}>Restore purchases</Text></Pressable>
           </View>
         ) : null}
@@ -145,6 +158,11 @@ export default function Upgrade() {
             <Button testID="pay-paypal" label="PayPal" variant="ghost" onPress={() => router.push(`/paypal?plan=${selected}` as any)} />
           </View>
         ) : null}
+        <View style={styles.legalRow}>
+          <Pressable testID="upgrade-terms" onPress={() => openLink(TERMS_URL)} style={styles.link} accessibilityRole="link"><Text style={styles.linkText}>Terms of Use</Text></Pressable>
+          <Text style={styles.hint}>·</Text>
+          <Pressable testID="upgrade-privacy" onPress={() => openLink(PRIVACY_URL)} style={styles.link} accessibilityRole="link"><Text style={styles.linkText}>Privacy Policy</Text></Pressable>
+        </View>
         {plan.source && plan.tier !== "trial" ? <Text style={styles.hint}>Billing via {plan.source === "app_store" ? "App Store" : plan.source}{plan.renewsAt ? ` · renews ${new Date(plan.renewsAt).toLocaleDateString()}` : ""}. Signed in as {user?.email}.</Text> : null}
       </ScrollView>
 
@@ -185,6 +203,8 @@ const styles = themedStyles((colors) => ({
   section: { fontSize: 11, color: colors.muted, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginTop: spacing.lg, marginBottom: spacing.sm },
   hint: { fontSize: 11, color: colors.muted, marginVertical: spacing.sm, lineHeight: 16 },
   warn: { fontSize: 12, color: colors.warning, marginTop: 4 },
+  unavail: { padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSecondary },
+  legalRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, marginTop: spacing.md },
   link: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   linkText: { color: colors.brandPrimary, fontWeight: "700", fontSize: 13 },
   modalWrap: { flex: 1, backgroundColor: colors.backdrop, justifyContent: "center", padding: spacing.xl },

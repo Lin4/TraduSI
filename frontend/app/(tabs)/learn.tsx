@@ -9,6 +9,7 @@ import { Badge } from "@/src/parts";
 import { useTTS } from "@/src/voice";
 import { colors, spacing, radius, themedStyles, useTheme } from "@/src/theme";
 import { usePlan } from "@/src/plans";
+import { useAIGate } from "@/src/aiConsent";
 
 export default function Learn() {
   useTheme();
@@ -19,6 +20,7 @@ export default function Learn() {
   const { play, stop, playing } = useTTS();
   const router = useRouter();
   const { features } = usePlan();
+  const ai = useAIGate(); // read-aloud uses ElevenLabs: ask first
   const [levels, setLevels] = useState<any>(null);
   useFocusEffect(useCallback(() => {
     api("/api/learn/levels").then(setLevels).catch(() => {});
@@ -108,7 +110,7 @@ export default function Learn() {
                   {features.voice ? <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.md }}>
                     <Pressable
                       testID={`learn-speak-${c.id}`}
-                      onPress={() => (playing ? stop() : play(`${c.title}. ${c.summary}. ${c.when || ""}`))}
+                      onPress={() => (playing ? stop() : ai.run(() => play(`${c.title}. ${c.summary}. ${c.when || ""}`)))}
                       style={styles.audioBtn}
                     >
                       <Icon name={playing ? "pause" : "volume-2"} size={14} color={colors.brandPrimary} />
@@ -121,6 +123,7 @@ export default function Learn() {
           );
         })}
       </ScrollView>
+      {ai.modal}
     </View>
   );
 }

@@ -137,14 +137,15 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     if (!rcEnabled) return;
     (async () => {
       try {
-        if (user?.user_id && rcIdentityRef.current !== user.user_id) {
-          const { customerInfo } = await Purchases.logIn(user.user_id);
+        const account = user?.user_id || null;
+        if (account && rcIdentityRef.current !== account) {
+          const { customerInfo } = await Purchases.logIn(account);
           console.log("[RevenueCat] identity bound:", await Purchases.getAppUserID());
           queryClient.setQueryData(["revenuecat", "customer-info"], customerInfo);
           queryClient.invalidateQueries({ queryKey: ["revenuecat"] });
-          rcIdentityRef.current = user.user_id;
+          rcIdentityRef.current = account;
           setPurchaseIdentityError(null);
-        } else if (!user?.user_id && rcIdentityRef.current) {
+        } else if (!account && rcIdentityRef.current) {
           await Purchases.logOut();
           queryClient.invalidateQueries({ queryKey: ["revenuecat"] });
           rcIdentityRef.current = null;

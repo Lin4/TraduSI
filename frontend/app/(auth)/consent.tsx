@@ -8,6 +8,7 @@ import { api } from "@/src/api";
 import { Button } from "@/src/Button";
 import { Input } from "@/src/Input";
 import { ToastHost, toast } from "@/src/Toast";
+import { PRIVACY_URL, openLink } from "@/src/legal";
 import { colors, spacing, radius, themedStyles, useTheme } from "@/src/theme";
 
 export default function Consent() {
@@ -45,9 +46,13 @@ export default function Consent() {
             </Text>
             <Text style={styles.docTitle}>Data use</Text>
             <Text style={styles.docP}>
-              Your onboarding answers help personalize AI recommendations. We do not sell personal data. Market
-              data is sourced from third-party providers and may be delayed.
+              Your onboarding answers help personalize recommendations. We do not sell personal data. AI features
+              (Ask AI, AI explanations, voice) ask for your permission before anything is sent to an AI provider.
+              Market data is sourced from third-party providers and may be delayed.
             </Text>
+            <Pressable testID="consent-privacy" onPress={() => openLink(PRIVACY_URL)} accessibilityRole="link" style={styles.policyLink}>
+              <Text style={styles.policyText}>Read the Privacy Policy</Text>
+            </Pressable>
             <Text style={styles.docTitle}>No financial advice</Text>
             <Text style={styles.docP}>
               Nothing in this app constitutes investment, legal, or tax advice. Past performance is not indicative
@@ -93,6 +98,8 @@ const styles = themedStyles((colors) => ({
   },
   docTitle: { fontSize: 14, fontWeight: "700", color: colors.onSurface, marginTop: spacing.sm },
   docP: { fontSize: 13, color: colors.onSurfaceSecondary, marginTop: 4, lineHeight: 19 },
+  policyLink: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
+  policyText: { color: colors.brandPrimary, fontWeight: "700", fontSize: 13 },
   agreeRow: { flexDirection: "row", alignItems: "center", marginTop: spacing.xl, marginBottom: spacing.lg },
   checkbox: {
     width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.borderStrong,

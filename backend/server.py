@@ -53,6 +53,8 @@ import market
 import signup
 import account
 import assistant
+import apple_auth
+import privacy
 from atlas import shared_mongo_url
 
 # Shared MongoDB Atlas database: the web app and this mobile app read the same users, settings and data
@@ -212,6 +214,7 @@ async def get_user_from_token(authorization: Optional[str]) -> Dict[str, Any]:
     if not la or now_utc() - la > timedelta(minutes=10):  # activity tracking for admin insights (throttled)
         await db.users.update_one({"user_id": user_id}, {"$set": {"last_active_at": now_utc()}})
     return user
+
 CAPITAL_MAP = {"< $5k": 5000, "$5k–$25k": 25000, "$25k–$100k": 100000, "> $100k": 250000}
 ACCOUNT_MAP = {"Cash": "cash", "Margin (Reg T)": "reg_t", "Portfolio margin": "portfolio_margin", "IRA": "ira"}
 _RESULT_CACHE: Dict[str, tuple] = {}
@@ -466,7 +469,8 @@ async def oauth_session(req: SessionReq):
 async def me(authorization: Optional[str] = Header(default=None)):
     user = await get_user_from_token(authorization)
     raw = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0})
-    user["auth_method"] = "email" if (raw or {}).get("password") else "google"
+    user.pop("apple_refresh_token", None)
+    user["auth_method"] = "email" if (raw or {}).get("password") else "apple" if (raw or {}).get("apple_sub") else "google"
     user["access"] = billing.compute_access(raw or user)
     return {"user": user}
 
@@ -644,7 +648,7 @@ async def best_options(req: BestOptionsReq, authorization: Optional[str] = Heade
 @api_router.post("/screener/explain")
 async def screener_explain(req: ExplainReq, authorization: Optional[str] = Header(default=None)):
     """AI layer: ranks/explains engine output. Never produces numbers of its own."""
-    await get_user_from_token(authorization)
+    privacy.require_ai(await get_user_from_token(authorization))
     ideas = req.ideas[:10]
     key = "explain:" + json.dumps({"i": ideas, "c": req.context}, sort_keys=True, default=str)
     hit = cache_get(key, 1800)
@@ -914,7 +918,10 @@ async def stock_analysis(req: StockAnalysisReq, authorization: Optional[str] = H
 
     ai_key = f"sa:{tk}:{req.purpose}"
     ai = cache_get(ai_key, 600)
-    if ai is None:
+    if not privacy.ai_allowed(user):  # nothing goes to the AI provider until the user allows it
+        ai = {}
+        resp["ai_consent_required"] = True
+    elif ai is None:
         ai = extract_json(await call_claude(system, prompt)) or {}
         if ai:
             cache_set(ai_key, ai)
@@ -1284,13 +1291,13 @@ async def push_earnings_reminder(req: EarningsReminderReq, authorization: Option
 # ========== ELEVENLABS TTS / STT ==========
 @api_router.post("/tts/generate")
 async def tts_route(req: TTSReq, authorization: Optional[str] = Header(default=None)):
-    await get_user_from_token(authorization)
+    privacy.require_ai(await get_user_from_token(authorization))
     return tts_generate(req)
 
 
 @api_router.post("/stt/transcribe")
 async def stt_route(audio: UploadFile = File(...), authorization: Optional[str] = Header(default=None)):
-    await get_user_from_token(authorization)
+    privacy.require_ai(await get_user_from_token(authorization))
     content = await audio.read()
     return stt_transcribe(content, audio.filename or "audio")
 
@@ -1345,6 +1352,7 @@ async def startup():
         await db.user_sessions.create_index("expires_at", expireAfterSeconds=0)
         await signup.ensure_indexes(db)
         await assistant.ensure_indexes(db)
+        await apple_auth.ensure_indexes(db)
         await db.users.create_index("stripe_subscription_id", sparse=True)
         await db.watchlist.create_index([("user_id", 1), ("ticker", 1)], unique=True)
         await db.alerts.create_index("user_id")
@@ -1380,6 +1388,8 @@ async def _scan_for_user(user: Dict[str, Any], profile: str) -> Dict[str, Any]:
 
 
 BILLING: Dict[str, Any] = billing.register(api_router, db=db, get_user=get_user_from_token, logger=logger)
+apple_auth.register(api_router, db=db, start_session=start_user_session, logger=logger)
+privacy.register(api_router, db=db, get_user=get_user_from_token, cancel_stripe=BILLING["cancel_sub"], logger=logger)
 
 EXTRAS: Dict[str, Any] = extras.register(
     api_router, db=db, get_user=get_user_from_token, user_defaults=user_defaults, scan_for_user=_scan_for_user,

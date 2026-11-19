@@ -13,6 +13,7 @@ import { PayoffChart, FreshnessPill, LoadingSkeleton } from "@/src/charts";
 import { useTTS, useSTT } from "@/src/voice";
 import { colors, spacing, radius, themedStyles, useTheme } from "@/src/theme";
 import { PlanGate, usePlan } from "@/src/plans";
+import { useAIGate, AIOffNote } from "@/src/aiConsent";
 import { ACCOUNTS, Chips, Label, OptionInsights, accountLabel } from "@/src/screen";
 import { FinancialsChart, ValuationMeasures, PeerComparison, BalanceSheet } from "@/src/financials";
 import { OptiIQChart } from "@/src/OptiIQChart";
@@ -50,6 +51,7 @@ function Analyze() {
   const [riskPct, setRiskPct] = useState("1");
   const [minRR, setMinRR] = useState("2");
   const plan = usePlan();
+  const ai = useAIGate();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const params = useLocalSearchParams<{ ticker?: string; strategy?: string; range?: string }>();
 
@@ -84,7 +86,7 @@ function Analyze() {
         }) });
         if (lastRun.current !== runId) return; // a newer analysis started meanwhile
         setData(r.result);
-        if (plan.features.ai_explain) explainOne(r.result);
+        if (plan.features.ai_explain && ai.granted) explainOne(r.result); // nothing goes to AI before the user allows it
       } else {
         if (which === "long") {
           api(`/api/valuation/optiiq/${tk}`).then((q) => { if (lastRun.current === runId) setIq(q); }).catch(() => {});
@@ -230,6 +232,10 @@ function Analyze() {
               </View>
             </View>
             {data.ai_summary ? <SpeakAi text={data.ai_summary} /> : null}
+            {!ai.granted && (lab === "options" ? plan.features.ai_explain : data.ai_consent_required) ? (
+              <AIOffNote text={`AI ${lab === "options" ? "explanation" : "thesis"} is off. Nothing is sent to an AI service until you allow it.`}
+                onPress={() => ai.run(() => (lab === "options" ? explainOne(data) : run()))} />
+            ) : null}
             {data.data_source ? <ProvenanceBar src={data.data_source} /> : null}
 
             {lab === "options" ? <OptionsLab r={data} /> : lab === "long" ? <LongForm r={data} /> : <ShortForm r={data} />}
@@ -237,6 +243,7 @@ function Analyze() {
         )}
         {lab === "long" ? <ValuationBoard onSelect={pickFromBoard} /> : null}
       </ScrollView>
+      {ai.modal}
       <ToastHost />
     </View>
   );
@@ -255,12 +262,14 @@ function SpeakAi({ text }: { text: string }) {
   useTheme();
   const { play, stop, loading, playing } = useTTS();
   const { features } = usePlan();
+  const gate = useAIGate();
   return (
     <View style={styles.aiRow}>
       <Text style={styles.aiText}>{text}</Text>
-      {features.voice ? <Pressable testID="speak-btn" onPress={() => (playing ? stop() : play(text))} style={styles.speakBtn}>
+      {features.voice ? <Pressable testID="speak-btn" onPress={() => (playing ? stop() : gate.run(() => play(text)))} style={styles.speakBtn}>
         <Icon name={loading ? "loader" : playing ? "pause" : "volume-2"} size={14} color={colors.brandPrimary} />
       </Pressable> : null}
+      {gate.modal}
     </View>
   );
 }
@@ -268,10 +277,14 @@ function SpeakAi({ text }: { text: string }) {
 function MicButton({ onText }: { onText: (t: string) => void }) {
   useTheme();
   const { start, stop, recording, loading } = useSTT(onText);
+  const gate = useAIGate(); // voice is sent to ElevenLabs: ask first
   return (
-    <Pressable testID="mic-btn" onPress={() => (recording ? stop() : start())} style={[styles.micBtn, recording && styles.micBtnActive]}>
-      <Icon name={loading ? "loader" : recording ? "square" : "mic"} size={18} color={recording ? colors.onError : colors.brandPrimary} />
-    </Pressable>
+    <>
+      <Pressable testID="mic-btn" onPress={() => (recording ? stop() : gate.run(start))} style={[styles.micBtn, recording && styles.micBtnActive]}>
+        <Icon name={loading ? "loader" : recording ? "square" : "mic"} size={18} color={recording ? colors.onError : colors.brandPrimary} />
+      </Pressable>
+      {gate.modal}
+    </>
   );
 }
 

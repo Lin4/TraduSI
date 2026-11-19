@@ -12,6 +12,8 @@ import { colors, spacing, radius, themedStyles, useTheme, useThemePreference, se
 import { usePlan, tierLabel, PLAN_CARDS, FREE_CARD } from "@/src/plans";
 import { MetricRow } from "@/src/parts";
 import { LoadingSkeleton } from "@/src/charts";
+import { useAIGate } from "@/src/aiConsent";
+import { PRIVACY_URL, openLink } from "@/src/legal";
 
 const PLANS = ["free", "simple", "advance", "expert"];
 const PRICE: Record<string, string> = { trial: "Free · 7 days", expired: "Free · ended", simple: "$9/mo", advance: "$29/mo", expert: "$79/mo" };
@@ -35,6 +37,13 @@ export default function Profile() {
   const planFeatures = plan.tier === "trial" ? FREE_CARD.features : plan.tier === "expired" ? ENDED_FEATURES : (PLAN_CARDS.find((c) => c.id === plan.tier)?.features || []);
   const [loading, setLoading] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
+  const ai = useAIGate();
+  const provider = user?.auth_method === "apple" ? "Apple" : user?.auth_method === "google" ? "Google" : null;
+  const toggleAI = async () => {
+    if (!ai.granted) { ai.run(() => toast("AI features are on", "success")); return; }
+    try { await ai.setConsent(false); toast("AI features are off. Nothing more is sent to AI services.", "success"); }
+    catch (e: any) { toast(e.message || "Couldn't save your choice", "error"); }
+  };
   const q = (user?.questionnaire || {}) as Record<string, any>;
   const memberSince = user?.created_at ? new Date(user.created_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : "";
 
@@ -82,12 +91,12 @@ export default function Profile() {
               <Text testID="profile-email" style={styles.email}>{user?.email}</Text>
             </View>
           </View>
-          <MetricRow label="Sign-in method" value={user?.auth_method === "google" ? "Google" : "Email & password"} mono={false} />
+          <MetricRow label="Sign-in method" value={provider || "Email & password"} mono={false} />
           {memberSince ? <MetricRow label="Member since" value={memberSince} mono={false} /> : null}
-          {user?.auth_method === "google" ? (
+          {provider ? (
             <View testID="profile-email-google" style={styles.googleNote}>
               <Icon name="info" size={14} color={colors.muted} />
-              <Text style={styles.googleNoteText}>Your email is managed by your Google account.</Text>
+              <Text style={styles.googleNoteText}>Your email is managed by your {provider} account.</Text>
             </View>
           ) : (
             <Pressable testID="profile-change-email" onPress={() => router.push("/change-email" as any)} style={styles.changeRow}>
@@ -177,11 +186,40 @@ export default function Profile() {
           <Row icon="edit-3" label="Consent signed" done={!!user?.consent_signed} />
         </View>
 
+        <Text style={styles.section}>Privacy & data</Text>
+        <Pressable testID="profile-ai-consent" onPress={toggleAI} accessibilityRole="switch" accessibilityState={{ checked: ai.granted }} style={[styles.pushRow, { marginBottom: spacing.sm }]}>
+            <Icon name="zap" size={18} color={colors.brandPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pushTitle}>AI features · {ai.granted ? "Allowed" : "Off"}</Text>
+              <Text style={styles.pushSub}>{ai.granted
+                ? "Ask AI, AI explanations and voice may send your questions and trading details to Anthropic (Claude) and ElevenLabs. Tap to turn off."
+                : "Nothing is sent to AI services. Tap to see what would be shared and turn AI features on."}</Text>
+            </View>
+            <Icon name={ai.granted ? "toggle-right" : "toggle-left"} size={26} color={ai.granted ? colors.brandPrimary : colors.muted} />
+          </Pressable>
+        <Pressable testID="profile-privacy" onPress={() => openLink(PRIVACY_URL)} accessibilityRole="link" style={[styles.pushRow, { marginBottom: spacing.sm }]}>
+          <Icon name="shield" size={18} color={colors.brandPrimary} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.pushTitle}>Privacy Policy</Text>
+            <Text style={styles.pushSub}>What we collect, why, and who we share it with</Text>
+          </View>
+          <Icon name="external-link" size={16} color={colors.muted} />
+        </Pressable>
+        <Pressable testID="profile-delete-account" onPress={() => router.push("/delete-account" as any)} style={styles.pushRow}>
+            <Icon name="trash-2" size={18} color={colors.error} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.pushTitle, { color: colors.error }]}>Delete account</Text>
+              <Text style={styles.pushSub}>Permanently delete your account and all its data</Text>
+            </View>
+            <Icon name="chevron-right" size={16} color={colors.muted} />
+          </Pressable>
+
         <View style={{ marginTop: spacing.xl }}>
           <Button testID="profile-signout" label="Sign out" variant="ghost" onPress={signOut} />
         </View>
         <Text style={styles.disclaimer}>Research only. AI recommendations are educational — not financial advice.</Text>
       </ScrollView>
+      {ai.modal}
       <ToastHost />
     </View>
   );
