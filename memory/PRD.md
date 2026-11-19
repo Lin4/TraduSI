@@ -287,3 +287,4 @@ Research-first, transparent, trust-driven AI intelligence platform. AI acts as a
 - 5.1.1(v) login: user decided NO guest mode; answered with an App Review reply (features are account-based). A guest mode was built and fully removed.
 - 2.1(a): App Store products (RevenueCat offering "default"): pro.monthly (Simple), pro.advance_monthly, pro.expert_monthly must exist/approved in App Store Connect and be attached to the version; Upgrade shows loading / "Couldn't load" + Try again, renewal terms, Terms/Privacy links.
 - Tests: backend/tests/test_iter42_app_review_noguest.py (10 pass); iteration_38 report.
+- Nav fix (Nov 2026): AuthGate (app/_layout.tsx) computes one redirect target and skips it when already there or already on the way (pendingNav ref), so user refreshes don't re-open screens; app/index.tsx renders null (AuthGate routes). Fixed signed-out startup bounce login->tabs->login and double tabs open after sign-in.

@@ -157,24 +157,24 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     })();
   }, [user?.user_id]);
 
+  // One redirect per destination: user refreshes (sign-in sets the user twice) must not re-open the same screen.
+  const here = "/" + segments.join("/");
+  const pendingNav = useRef<string | null>(null);
+  useEffect(() => { pendingNav.current = null; }, [here]);
+
   useEffect(() => {
     if (loading) return;
     const inAuth = segments[0] === "(auth)";
-    if (!user && !inAuth) {
-      router.replace("/(auth)/login");
-    } else if (user && inAuth) {
-      const onboarded = user.plan && user.questionnaire_complete && user.consent_signed;
-      if (onboarded && segments[1] === "questionnaire") return; // editing answers from Profile
-      if (!user.plan) router.replace("/(auth)/plan");
-      else if (!user.questionnaire_complete) router.replace("/(auth)/questionnaire");
-      else if (!user.consent_signed) router.replace("/(auth)/consent");
-      else router.replace("/(tabs)");
-    } else if (user && !inAuth) {
-      if (!user.plan) router.replace("/(auth)/plan");
-      else if (!user.questionnaire_complete) router.replace("/(auth)/questionnaire");
-      else if (!user.consent_signed) router.replace("/(auth)/consent");
-    }
-  }, [user, loading, segments, router]);
+    let target: string | null = null;
+    if (!user) target = inAuth ? null : "/(auth)/login";
+    else if (!user.plan) target = "/(auth)/plan";
+    else if (!user.questionnaire_complete) target = "/(auth)/questionnaire";
+    else if (!user.consent_signed) target = "/(auth)/consent";
+    else if (inAuth ? segments[1] !== "questionnaire" : segments.length === 0) target = "/(tabs)"; // questionnaire = editing answers from Profile
+    if (!target || here === target || pendingNav.current === target) return;
+    pendingNav.current = target;
+    router.replace(target as any);
+  }, [user, loading, segments, here, router]);
 
   if (loading) {
     return (
