@@ -10,7 +10,7 @@ import { useAuth } from "@/src/auth";
 import { Button } from "@/src/Button";
 import { ToastHost, toast } from "@/src/Toast";
 import { PLAN_CARDS, FREE_CARD, usePlan, tierLabel } from "@/src/plans";
-import { useSubscription, rcEnabled, rcSimulated, PACKAGE_TIER } from "@/src/revenuecat";
+import { useSubscription, rcEnabled, PACKAGE_TIER } from "@/src/revenuecat";
 import { colors, spacing, radius, themedStyles, useTheme } from "@/src/theme";
 import { PRIVACY_URL, TERMS_URL, openLink } from "@/src/legal";
 
@@ -28,9 +28,10 @@ export default function Upgrade() {
   const [confirm, setConfirm] = useState<any>(null);
   const pendingSession = useRef<string | null>(null);
 
-  // Apple in-app purchase only in real iOS builds; Expo Go / web preview would only show a simulated Test Store button
-  const showApple = rcEnabled && !rcSimulated && Platform.OS === "ios";
-  const showStripe = Platform.OS !== "ios" || __DEV__; // iPhone store builds use Apple in-app purchase
+  // App Store guideline 3.1.1: on iPhone/iPad plans are sold ONLY through Apple in-app purchase (RevenueCat
+  // offering "default"); Stripe / PayPal checkout is never shown or linked there. Expo Go uses RevenueCat's Test Store.
+  const showApple = rcEnabled && Platform.OS === "ios";
+  const showStripe = Platform.OS !== "ios"; // Android & web only
   const packages = sub.offerings?.current?.availablePackages || [];
   const pkgFor = (id: string) => packages.find((p: any) => PACKAGE_TIER[p.identifier] === id);
   const rcPackage = pkgFor(selected);

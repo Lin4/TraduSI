@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, ActivityIndicator, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { WebView } from "react-native-webview";
 import Icon from "@react-native-vector-icons/feather";
 
@@ -12,7 +12,13 @@ import { colors, spacing, radius, themedStyles, useTheme } from "@/src/theme";
 
 const RETURN_HOST = "optionscope.preview.emergentagent.com";
 
-export default function PaypalCheckout() {
+export default function PaypalCheckoutScreen() {
+  // App Store guideline 3.1.1: no outside checkout on iPhone/iPad; plans are bought with Apple in-app purchase
+  if (Platform.OS === "ios") return <Redirect href={"/upgrade" as any} />;
+  return <PaypalCheckout />;
+}
+
+function PaypalCheckout() {
   useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();

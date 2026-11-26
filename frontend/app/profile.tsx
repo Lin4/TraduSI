@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, ScrollView, Pressable } from "react-native";
+import { View, Text, ScrollView, Pressable, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import Icon from "@react-native-vector-icons/feather";
@@ -137,7 +137,9 @@ export default function Profile() {
             );
           })}
         </View>
-        <Text style={styles.hint}>Pay by card, Apple Pay, Google Pay (Stripe), PayPal, or Apple in-app purchase on iPhone. Monthly, auto-renewing.</Text>
+        <Text style={styles.hint}>{Platform.OS === "ios"
+          ? "Billed to your Apple ID through the App Store. Monthly, auto-renewing."
+          : "Pay by card, Google Pay (Stripe) or PayPal. Monthly, auto-renewing."}</Text>
         <Button testID="profile-upgrade" label="See plans & upgrade" onPress={() => router.push("/upgrade" as any)} />
 
         <Text style={styles.section}>Trading profile</Text>
