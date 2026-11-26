@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo } from "react";
 import { Platform } from "react-native";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import Purchases, { LOG_LEVEL } from "react-native-purchases";
 import type { CustomerInfo, PurchasesPackage } from "react-native-purchases";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,6 +20,8 @@ export const PACKAGE_TIER: Record<string, "simple" | "advance" | "expert"> = {
 
 export const rcEnabled = Platform.OS !== "web" || __DEV__; // web preview uses the Test Store
 export const rcSimulated = Platform.OS === "web" || __DEV__; // Test Store purchases are simulated
+// Expo Go can't charge an Apple ID: RevenueCat only simulates purchases there (Test Store products)
+export const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
 function getRevenueCatApiKey() {
   if (!REVENUECAT_TEST_API_KEY || !REVENUECAT_IOS_API_KEY || !REVENUECAT_ANDROID_API_KEY) {

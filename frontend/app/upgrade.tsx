@@ -10,7 +10,7 @@ import { useAuth } from "@/src/auth";
 import { Button } from "@/src/Button";
 import { ToastHost, toast } from "@/src/Toast";
 import { PLAN_CARDS, FREE_CARD, usePlan, tierLabel } from "@/src/plans";
-import { useSubscription, rcEnabled, PACKAGE_TIER } from "@/src/revenuecat";
+import { useSubscription, rcEnabled, inExpoGo, PACKAGE_TIER } from "@/src/revenuecat";
 import { colors, spacing, radius, themedStyles, useTheme } from "@/src/theme";
 import { PRIVACY_URL, TERMS_URL, openLink } from "@/src/legal";
 
@@ -32,7 +32,8 @@ export default function Upgrade() {
   // offering "default"); Stripe / PayPal checkout is never shown or linked there. Expo Go uses RevenueCat's Test Store.
   const showApple = rcEnabled && Platform.OS === "ios";
   const showStripe = Platform.OS !== "ios"; // Android & web only
-  const packages = sub.offerings?.current?.availablePackages || [];
+  const appleStore = showApple && !inExpoGo; // real App Store products (TestFlight / App Store build)
+  const packages = appleStore ? sub.offerings?.current?.availablePackages || [] : [];
   const pkgFor = (id: string) => packages.find((p: any) => PACKAGE_TIER[p.identifier] === id);
   const rcPackage = pkgFor(selected);
   // App Store free trial (intro offer at $0) for people who haven't used one yet
@@ -131,9 +132,9 @@ export default function Upgrade() {
               <View style={styles.cardTop}>
                 <Text style={styles.name}>{p.name}</Text>
                 {current ? <Text style={styles.currentTag}>CURRENT</Text> : null}
-                <Text style={styles.price}>{showApple && pkgFor(p.id) ? pkgFor(p.id)!.product.priceString : `$${p.price}`}<Text style={styles.per}>/mo</Text></Text>
+                <Text style={styles.price}>{appleStore && pkgFor(p.id) ? pkgFor(p.id)!.product.priceString : `$${p.price}`}<Text style={styles.per}>/mo</Text></Text>
               </View>
-              {showApple && trialFor(pkgFor(p.id)) ? (
+              {appleStore && trialFor(pkgFor(p.id)) ? (
                 <Text testID={`upgrade-trial-${p.id}`} style={styles.trial}>{trialFor(pkgFor(p.id))} free trial, then {pkgFor(p.id)!.product.priceString}/month</Text>
               ) : null}
               {p.features.map((f) => (
@@ -145,7 +146,14 @@ export default function Upgrade() {
         <Text style={styles.renew}>Monthly subscription · renews automatically · cancel anytime</Text>
 
         <Text style={styles.section}>Pay with</Text>
-        {showApple ? (
+        {showApple && inExpoGo ? (
+          <View testID="apple-expo-go" style={styles.unavail}>
+            <Text style={styles.featText}>
+              App Store subscriptions work in the TraduSI app from TestFlight or the App Store. Expo Go can&apos;t charge your Apple ID, so plans can&apos;t be bought here.
+            </Text>
+          </View>
+        ) : null}
+        {appleStore ? (
           <View>
             {rcPackage ? (
               <Button testID="pay-apple" label={trial ? `Start ${trial} free trial` : `Subscribe with Apple · ${rcPackage.product.priceString}/mo`}
