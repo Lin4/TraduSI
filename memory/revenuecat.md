@@ -31,3 +31,14 @@ curl -sS -H "$AUTH" "$INTEGRATION_PROXY_URL/internal/revenuecat/projects/e0231c4
 3. Create matching auto-renewable subscription products with the SAME product IDs as in the RevenueCat dashboard.
 4. Release build -> TestFlight / Play internal testing -> submit for review.
 All steps are in the FAQ section of the payments panel.
+
+## App Store product IDs (Nov 2026) - user created these in App Store Connect (group "TraduSI Plans", 1-week free trial each)
+- Simple  -> com.tradusi.simple.monthly  ($9.99)  -> package $rc_monthly
+- Advance -> com.tradusi.advance.monthly ($29.99) -> package advance_monthly
+- Expert  -> com.tradusi.expert.monthly  ($79.99) -> package expert_monthly
+- The proxy-created App Store mirror products were pro.monthly / pro.advance_monthly / pro.expert_monthly (no proxy field to rename them),
+  so the USER swaps the App Store product on each package in the RevenueCat dashboard (Product catalog). Verify with the public iOS key:
+  curl -H "Authorization: Bearer $EXPO_PUBLIC_REVENUECAT_IOS_API_KEY" -H "X-Platform: ios" https://api.revenuecat.com/v1/subscribers/probe/offerings
+  (read-only check of platform_product_identifier). DO NOT call /products upsert after the swap: its mirror backfill could re-attach pro.* products.
+- App code maps by PACKAGE identifier (frontend/src/revenuecat.tsx PACKAGE_TIER), so product IDs never appear in code.
+- Server-side limits: app sends X-Store-Tier (rcTier) on every API call; backend middleware -> user["store_tier"] -> billing.compute_access honors it.

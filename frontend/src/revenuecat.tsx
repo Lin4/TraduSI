@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import Purchases, { LOG_LEVEL } from "react-native-purchases";
 import type { CustomerInfo, PurchasesPackage } from "react-native-purchases";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { setStoreTier } from "./api";
 
 const REVENUECAT_TEST_API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY;
 const REVENUECAT_IOS_API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY;
@@ -96,11 +97,25 @@ function useSubscriptionContext() {
     return best || "simple";
   }, [isSubscribed, info, offeringsQuery.data]);
 
+  useEffect(() => { setStoreTier(rcTier); }, [rcTier]);
+
+  // Apple free trials (1 week) only go to people who never had one in this subscription group
+  const productIds = (offeringsQuery.data?.current?.availablePackages || []).map((p) => p.product.identifier);
+  const eligibilityQuery = useQuery({
+    queryKey: ["revenuecat", "trial-eligibility", productIds.join(",")],
+    queryFn: () => Purchases.checkTrialOrIntroductoryPriceEligibility(productIds),
+    enabled: rcEnabled && Platform.OS === "ios" && productIds.length > 0,
+    staleTime: 300 * 1000,
+  });
+  const trialEligible = (productId: string) =>
+    eligibilityQuery.data?.[productId]?.status === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE;
+
   return {
     customerInfo: info,
     offerings: offeringsQuery.data,
     isSubscribed,
     rcTier,
+    trialEligible,
     identityReady,
     isLoading: customerInfoQuery.isLoading || offeringsQuery.isLoading,
     isFetching: offeringsQuery.isFetching,

@@ -73,8 +73,12 @@ def compute_access(user: Dict[str, Any]) -> Dict[str, Any]:
     else:
         tier = "expired"
     days_left = max(0, (trial_end - now).days + (1 if (trial_end - now).seconds > 0 else 0)) if tier == "trial" else 0
+    source = user.get("plan_source")
+    store = user.get("store_tier")  # App Store / Play plan from the device's RevenueCat entitlement (X-Store-Tier)
+    if store in PLAN_PRICES and TIER_RANK[store] > TIER_RANK[tier]:
+        tier, source, days_left = store, "app_store", 0
     return {
-        "tier": tier, "plan": plan, "source": user.get("plan_source"),
+        "tier": tier, "plan": plan, "source": source,
         "trial_ends_at": trial_end.isoformat(), "trial_days_left": days_left,
         "renews_at": exp.isoformat() if exp else None, "features": FEATURES[tier], "prices": PLAN_PRICES,
     }

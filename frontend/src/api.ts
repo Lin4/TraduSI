@@ -29,6 +29,10 @@ export async function clearToken() {
 
 const BASE = process.env.EXPO_PUBLIC_BACKEND_URL;
 
+// Plan bought in the App Store / Play (from RevenueCat on this device) so server-side limits match it.
+let storeTier: string | null = null;
+export const setStoreTier = (t: string | null) => { storeTier = t; };
+
 export async function api(path: string, opts: RequestInit = {}): Promise<any> {
   const token = await getToken();
   const headers: Record<string, string> = {
@@ -36,6 +40,7 @@ export async function api(path: string, opts: RequestInit = {}): Promise<any> {
     ...(opts.headers as Record<string, string> || {}),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (storeTier) headers["X-Store-Tier"] = storeTier;
   const res = await fetch(`${BASE}${path}`, { ...opts, headers });
   const text = await res.text();
   let data: any = {};

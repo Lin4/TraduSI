@@ -31,7 +31,17 @@ export default function Upgrade() {
   // Apple in-app purchase only in real iOS builds; Expo Go / web preview would only show a simulated Test Store button
   const showApple = rcEnabled && !rcSimulated && Platform.OS === "ios";
   const showStripe = Platform.OS !== "ios" || __DEV__; // iPhone store builds use Apple in-app purchase
-  const rcPackage = (sub.offerings?.current?.availablePackages || []).find((p: any) => PACKAGE_TIER[p.identifier] === selected);
+  const packages = sub.offerings?.current?.availablePackages || [];
+  const pkgFor = (id: string) => packages.find((p: any) => PACKAGE_TIER[p.identifier] === id);
+  const rcPackage = pkgFor(selected);
+  // App Store free trial (intro offer at $0) for people who haven't used one yet
+  const trialFor = (pkg: any) => {
+    const intro = pkg?.product?.introPrice;
+    if (!intro || intro.price !== 0 || !sub.trialEligible(pkg.product.identifier)) return null;
+    const unit = String(intro.periodUnit || "").toLowerCase();
+    return `${intro.periodNumberOfUnits}-${unit}`;
+  };
+  const trial = trialFor(rcPackage);
 
   const verifyStripe = async (sid: string) => {
     for (let i = 0; i < 8; i++) {
@@ -120,8 +130,11 @@ export default function Upgrade() {
               <View style={styles.cardTop}>
                 <Text style={styles.name}>{p.name}</Text>
                 {current ? <Text style={styles.currentTag}>CURRENT</Text> : null}
-                <Text style={styles.price}>${p.price}<Text style={styles.per}>/mo</Text></Text>
+                <Text style={styles.price}>{showApple && pkgFor(p.id) ? pkgFor(p.id)!.product.priceString : `$${p.price}`}<Text style={styles.per}>/mo</Text></Text>
               </View>
+              {showApple && trialFor(pkgFor(p.id)) ? (
+                <Text testID={`upgrade-trial-${p.id}`} style={styles.trial}>{trialFor(pkgFor(p.id))} free trial, then {pkgFor(p.id)!.product.priceString}/month</Text>
+              ) : null}
               {p.features.map((f) => (
                 <View key={f} style={styles.feat}><Icon name="check" size={13} color={colors.brandPrimary} /><Text style={styles.featText}>{f}</Text></View>
               ))}
@@ -134,7 +147,7 @@ export default function Upgrade() {
         {showApple ? (
           <View>
             {rcPackage ? (
-              <Button testID="pay-apple" label={`Subscribe with Apple · ${rcPackage.product.priceString}/mo`}
+              <Button testID="pay-apple" label={trial ? `Start ${trial} free trial` : `Subscribe with Apple · ${rcPackage.product.priceString}/mo`}
                 onPress={() => setConfirm(rcPackage)} loading={sub.isPurchasing} disabled={!sub.identityReady} />
             ) : sub.isLoading || sub.isFetching ? (
               <Button testID="pay-apple-loading" label="Loading App Store prices…" loading disabled />
@@ -146,7 +159,7 @@ export default function Upgrade() {
             )}
             {!sub.identityReady && rcPackage ? <Text style={styles.warn}>Linking your account to the App Store…</Text> : null}
             <Text testID="apple-terms" style={styles.hint}>
-              Payment is charged to your Apple ID when you confirm. Plans renew every month at the price shown unless cancelled at least 24 hours before the end of the current period. Manage or cancel in Settings › your name › Subscriptions.
+              {trial ? `Free for ${trial === "1-week" ? "1 week" : trial}, then ${rcPackage?.product.priceString}/month. ` : ""}Payment is charged to your Apple ID {trial ? "when the free trial ends" : "when you confirm"}. Plans renew every month at the price shown unless cancelled at least 24 hours before the end of the current period. Manage or cancel in Settings › your name › Subscriptions.
             </Text>
             <Pressable testID="restore-purchases" onPress={restore} style={styles.link}><Text style={styles.linkText}>Restore purchases</Text></Pressable>
           </View>
@@ -170,7 +183,9 @@ export default function Upgrade() {
         <View style={styles.modalWrap}>
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>Confirm subscription</Text>
-            <Text style={styles.featText}>{selected} · {confirm?.product?.priceString}/month</Text>
+            <Text style={styles.featText}>
+              {selected} · {trialFor(confirm) ? `${trialFor(confirm)} free trial, then ` : ""}{confirm?.product?.priceString}/month
+            </Text>
             <Button testID="confirm-apple" label="Subscribe" onPress={buyApple} />
             <Button testID="cancel-apple" label="Cancel" variant="ghost" onPress={() => setConfirm(null)} />
           </View>
@@ -199,6 +214,7 @@ const styles = themedStyles((colors) => ({
   per: { fontSize: 12, color: colors.muted, fontWeight: "600" },
   feat: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 2 },
   featText: { flex: 1, fontSize: 13, color: colors.onSurface, lineHeight: 19 },
+  trial: { fontSize: 12, fontWeight: "700", color: colors.brandPrimary, marginBottom: spacing.sm },
   renew: { fontSize: 11, color: colors.muted, textAlign: "center", marginTop: spacing.sm },
   section: { fontSize: 11, color: colors.muted, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginTop: spacing.lg, marginBottom: spacing.sm },
   hint: { fontSize: 11, color: colors.muted, marginVertical: spacing.sm, lineHeight: 16 },

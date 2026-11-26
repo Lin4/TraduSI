@@ -19,6 +19,7 @@ import httpx
 from pathlib import Path
 from pydantic import BaseModel, EmailStr, Field, model_validator
 from typing import List, Optional, Dict, Any, Literal
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 
 ROOT_DIR = Path(__file__).parent
@@ -66,6 +67,20 @@ EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY', '')
 JWT_SECRET = os.environ.get('JWT_SECRET', 'dev-secret')
 
 app = FastAPI(title="TraduSI API")
+
+# In-app subscriptions are verified on the device by RevenueCat (entitlement "pro"); the app reports the active
+# plan in X-Store-Tier so server-side limits (Ask AI, alerts) match what the subscriber paid for.
+STORE_TIER: ContextVar[Optional[str]] = ContextVar("store_tier", default=None)
+
+
+@app.middleware("http")
+async def store_tier_header(request: Request, call_next):
+    t = (request.headers.get("x-store-tier") or "").strip().lower()
+    token = STORE_TIER.set(t if t in billing.PLAN_PRICES else None)
+    try:
+        return await call_next(request)
+    finally:
+        STORE_TIER.reset(token)
 api_router = APIRouter(prefix="/api")
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -208,6 +223,8 @@ async def get_user_from_token(authorization: Optional[str]) -> Dict[str, Any]:
     user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "password": 0})
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
+    if STORE_TIER.get():
+        user["store_tier"] = STORE_TIER.get()
     la = user.get("last_active_at")
     if la is not None and la.tzinfo is None:
         la = la.replace(tzinfo=timezone.utc)
@@ -471,7 +488,7 @@ async def me(authorization: Optional[str] = Header(default=None)):
     raw = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0})
     user.pop("apple_refresh_token", None)
     user["auth_method"] = "email" if (raw or {}).get("password") else "apple" if (raw or {}).get("apple_sub") else "google"
-    user["access"] = billing.compute_access(raw or user)
+    user["access"] = billing.compute_access({**(raw or user), "store_tier": user.get("store_tier")})
     return {"user": user}
 
 @api_router.post("/auth/logout")
@@ -1093,7 +1110,7 @@ async def alerts_plan(req: PlanAlertsReq, authorization: Optional[str] = Header(
             r["created_at"] = r["created_at"].isoformat() if hasattr(r.get("created_at"), "isoformat") else r.get("created_at")
         return {"items": rows, "group_id": rows[0]["group_id"], "existing": True}
     raw = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0}) or user
-    limit = billing.compute_access(raw)["features"]["alerts"]
+    limit = billing.compute_access({**raw, "store_tier": user.get("store_tier")})["features"]["alerts"]
     have = await db.alerts.count_documents({"user_id": user["user_id"]})
     if have + 2 > limit:
         raise HTTPException(status_code=403, detail=f"This needs 2 free alert slots ({have}/{limit} used). Remove an alert or upgrade.")
