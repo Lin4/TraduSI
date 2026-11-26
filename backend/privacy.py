@@ -1,15 +1,12 @@
-"""App Store privacy requirements: AI data-sharing permission, in-app account deletion, public privacy policy page."""
+"""App Store privacy requirements: AI data-sharing permission and in-app account deletion."""
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Optional
 
 from fastapi import Header, HTTPException
-from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 import apple_auth
 
-POLICY_FILE = Path(__file__).parent / "data" / "privacy_policy.html"
 AI_CONSENT_VERSION = 1
 # every collection that stores a user's own data (app + the web app sharing this database)
 USER_COLLECTIONS = ("ai_chats", "ai_messages", "alert_events", "alerts", "broadcast_reads", "lesson_progress", "usage",
@@ -69,7 +66,3 @@ def register(router, *, db, get_user, cancel_stripe, logger):
         await db.user_sessions.delete_many({"user_id": uid})
         logger.info(f"account deleted: {uid}")  # payment receipts (payment_transactions) are kept for tax records
         return {"ok": True}
-
-    @router.get("/privacy-policy", response_class=HTMLResponse)
-    async def privacy_policy():
-        return HTMLResponse(POLICY_FILE.read_text(encoding="utf-8"))

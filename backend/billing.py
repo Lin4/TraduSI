@@ -23,7 +23,7 @@ def _secret(name: str) -> str:
     return _ENV.get(name) or os.environ.get(name, "")
 
 TRIAL_DAYS = 7
-PLAN_PRICES = {"simple": 9.0, "advance": 29.0, "expert": 79.0}
+PLAN_PRICES = {"simple": 9.99, "advance": 29.99, "expert": 79.99}  # same as the App Store prices
 TIER_RANK = {"expired": 0, "trial": 1, "simple": 2, "advance": 3, "expert": 4}
 INF = 100000
 
@@ -231,7 +231,7 @@ def register(api_router, *, db, get_user: Callable, logger):
             session = await asyncio.to_thread(
                 stripe.checkout.Session.create,
                 mode="subscription",
-                line_items=[{"price_data": {"currency": "usd", "unit_amount": int(PLAN_PRICES[req.plan] * 100),
+                line_items=[{"price_data": {"currency": "usd", "unit_amount": round(PLAN_PRICES[req.plan] * 100),
                                             "recurring": {"interval": "month"},
                                             "product_data": {"name": f"TraduSI {req.plan.capitalize()}"}}, "quantity": 1}],
                 success_url=success, cancel_url=cancel,

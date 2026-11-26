@@ -16,7 +16,7 @@ import { useAIGate } from "@/src/aiConsent";
 import { PRIVACY_URL, openLink } from "@/src/legal";
 
 const PLANS = ["free", "simple", "advance", "expert"];
-const PRICE: Record<string, string> = { trial: "Free · 7 days", expired: "Free · ended", simple: "$9/mo", advance: "$29/mo", expert: "$79/mo" };
+const PRICE: Record<string, string> = { trial: "Free · 7 days", expired: "Free · ended", simple: "$9.99/mo", advance: "$29.99/mo", expert: "$79.99/mo" };
 const ENDED_FEATURES = ["Trial ended: new screens and analysis are locked", "Your saved portfolio and alerts stay visible", "Pick a plan to unlock everything again"];
 const Q_FIELDS: [string, string][] = [
   ["experience", "Experience"], ["risk_tolerance", "Risk tolerance"], ["capital", "Capital"],
@@ -128,7 +128,7 @@ export default function Profile() {
         <View style={styles.planRow}>
           {PLANS.map((p) => {
             const active = plan.tier === p || (p === "free" && (plan.tier === "trial" || plan.tier === "expired"));
-            const price = p === "simple" ? "$9" : p === "advance" ? "$29" : p === "expert" ? "$79" : "Free";
+            const price = p === "simple" ? "$9.99" : p === "advance" ? "$29.99" : p === "expert" ? "$79.99" : "Free";
             return (
               <Pressable key={p} testID={`profile-plan-${p}`} onPress={() => choosePlan(p)} disabled={loading} style={[styles.planChip, active && styles.planChipActive]}>
                 <Text style={[styles.planChipText, active && styles.planChipTextActive]}>{p.toUpperCase()}</Text>

@@ -129,9 +129,9 @@ PAYPAL_MODE = os.environ.get("PAYPAL_MODE", "sandbox")
 PAYPAL_BASE = "https://api-m.sandbox.paypal.com" if PAYPAL_MODE == "sandbox" else "https://api-m.paypal.com"
 
 PLAN_PRICES = {
-    "simple": "9.00",
-    "advance": "29.00",
-    "expert": "79.00",
+    "simple": "9.99",
+    "advance": "29.99",
+    "expert": "79.99",
 }
 
 

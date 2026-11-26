@@ -27,9 +27,9 @@ export const FEATURES: Record<Tier, Features> = {
 };
 
 export const PLAN_CARDS = [
-  { id: "simple", name: "Simple", price: 9, features: ["10 scans a day", "Covered calls & cash-secured puts", "Swing & long-term stock analysis", "3 price alerts", "Learn & live track record"] },
-  { id: "advance", name: "Advance", price: 29, features: ["Unlimited scans", "All spreads & iron condors", "Custom periods", "Collateral & margin views", "70%+ smart alerts · 20 alerts", "AI explanations & backtest", "Ask AI chat · 30 questions/day (5 deep)"] },
-  { id: "expert", name: "Expert", price: 79, features: ["Everything in Advance", "Naked Sell Put, Sell Call, Short Strangle", "Day-trade lab", "Voice (listen & speak)", "Daily-pick push · unlimited alerts", "Ask AI · 100 questions/day (25 deep with Claude Opus)"] },
+  { id: "simple", name: "Simple", price: 9.99, features: ["10 scans a day", "Covered calls & cash-secured puts", "Swing & long-term stock analysis", "3 price alerts", "Learn & live track record"] },
+  { id: "advance", name: "Advance", price: 29.99, features: ["Unlimited scans", "All spreads & iron condors", "Custom periods", "Collateral & margin views", "70%+ smart alerts · 20 alerts", "AI explanations & backtest", "Ask AI chat · 30 questions/day (5 deep)"] },
+  { id: "expert", name: "Expert", price: 79.99, features: ["Everything in Advance", "Naked Sell Put, Sell Call, Short Strangle", "Day-trade lab", "Voice (listen & speak)", "Daily-pick push · unlimited alerts", "Ask AI · 100 questions/day (25 deep with Claude Opus)"] },
 ];
 
 /** Free plan: starts at sign-up, no card. After 7 days new screens lock; saved items stay visible. */
