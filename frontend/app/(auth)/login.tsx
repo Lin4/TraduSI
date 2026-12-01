@@ -98,12 +98,6 @@ export default function Login() {
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Sign in to TraduSI</Text>
-            <View style={styles.hint} testID="login-brand-hint">
-              <Icon name="info" size={14} color={colors.brandPrimary} />
-              <Text style={styles.hintText}>
-                Use your TraduSI account — this is not your Expo account.
-              </Text>
-            </View>
             <Input testID="login-email" label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" />
             <Input testID="login-password" label="Password" value={password} onChangeText={setPassword} placeholder="••••••••" secureTextEntry />
             <Pressable testID="login-forgot" accessibilityRole="link" hitSlop={8} style={styles.forgot}
@@ -170,12 +164,6 @@ const styles = themedStyles((colors) => ({
     borderWidth: 1, borderColor: colors.border,
   },
   cardTitle: { fontSize: 20, fontWeight: "700", color: colors.onSurface, marginBottom: spacing.md },
-  hint: {
-    flexDirection: "row", alignItems: "center", gap: spacing.sm,
-    padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-    backgroundColor: colors.surface, marginBottom: spacing.lg,
-  },
-  hintText: { flex: 1, fontSize: 12, color: colors.muted, lineHeight: 17 },
   dividerRow: { flexDirection: "row", alignItems: "center", marginVertical: spacing.lg },
   divider: { flex: 1, height: 1, backgroundColor: colors.border },
   or: { marginHorizontal: spacing.md, color: colors.muted, fontSize: 12 },
