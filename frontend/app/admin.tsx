@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { View, Text, ScrollView, Pressable, TextInput, ActivityIndicator, RefreshControl } from "react-native";
+import { View, Text, ScrollView, Pressable, TextInput, ActivityIndicator, RefreshControl, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import Icon from "@react-native-vector-icons/feather";
@@ -82,7 +82,7 @@ export default function Admin() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.email} numberOfLines={1}>{u.email}</Text>
-                  <Text style={s.sub}>{u.name || "—"} · now <Text style={{ fontWeight: "800", color: colors.onSurface }}>{String(u.tier).toUpperCase()}</Text>{u.plan_source ? ` via ${u.plan_source}` : ""}{u.is_admin ? " · admin" : ""}</Text>
+                  <Text style={s.sub}>{u.name || "—"} · now <Text style={{ fontWeight: "800", color: colors.onSurface }}>{String(u.tier).toUpperCase()}</Text>{u.plan_source && (Platform.OS !== "ios" || u.plan_source === "app_store") ? ` via ${u.plan_source === "app_store" ? "App Store" : u.plan_source}` : ""}{u.is_admin ? " · admin" : ""}</Text>
                 </View>
               </View>
               <Pressable testID={`admin-detail-${u.email}`} onPress={() => router.push(`/admin-user/${u.user_id}` as any)} style={s.detailLink}>

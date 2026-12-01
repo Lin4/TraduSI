@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, ScrollView, Pressable, Platform } from "react-native";
+import { View, Text, ScrollView, Pressable, Platform, Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import Icon from "@react-native-vector-icons/feather";
@@ -13,7 +13,7 @@ import { usePlan, tierLabel, PLAN_CARDS, FREE_CARD } from "@/src/plans";
 import { MetricRow } from "@/src/parts";
 import { LoadingSkeleton } from "@/src/charts";
 import { useAIGate } from "@/src/aiConsent";
-import { PRIVACY_URL, openLink } from "@/src/legal";
+import { PRIVACY_URL, APPLE_SUBSCRIPTIONS_URL, openLink } from "@/src/legal";
 
 const PLANS = ["free", "simple", "advance", "expert"];
 const PRICE: Record<string, string> = { trial: "Free · 7 days", expired: "Free · ended", simple: "$9.99/mo", advance: "$29.99/mo", expert: "$79.99/mo" };
@@ -50,7 +50,12 @@ export default function Profile() {
   useEffect(() => { refresh(); }, [refresh]);
 
   const choosePlan = async (p: string) => {
-    if (p !== "free") { router.push("/upgrade" as any); return; }
+    if (p !== "free") { router.push(`/upgrade?plan=${p}` as any); return; }
+    if (plan.source === "app_store") { // Apple owns App Store subscriptions: cancel there, it ends at the period end
+      toast("Cancel in your Apple ID subscriptions. Your plan stays active until the end of the billing period.", "info");
+      Linking.openURL(APPLE_SUBSCRIPTIONS_URL).catch(() => {});
+      return;
+    }
     setLoading(true);
     try { await api("/api/billing/downgrade", { method: "POST" }); await refresh(); toast("Switched to Free (trial rules apply)", "success"); }
     catch (e: any) { toast(e.message || "Failed", "error"); }
@@ -115,7 +120,9 @@ export default function Profile() {
           </View>
           <Text style={styles.included}>What&apos;s included</Text>
           {plan.tier === "trial" ? <Text testID="trial-days" style={styles.featText}>{plan.trialDaysLeft} day{plan.trialDaysLeft === 1 ? "" : "s"} left in your free trial</Text> : null}
-          {plan.renewsAt && plan.tier !== "trial" ? <Text style={styles.featText}>Renews {new Date(plan.renewsAt).toLocaleDateString()} via {plan.source}</Text> : null}
+          {plan.renewsAt && plan.tier !== "trial" ? (
+            <Text style={styles.featText}>Renews {new Date(plan.renewsAt).toLocaleDateString()}{Platform.OS !== "ios" && plan.source ? ` via ${plan.source}` : ""}</Text>
+          ) : null}
           {plan.source === "app_store" ? <Text style={styles.featText}>Billed by the App Store</Text> : null}
           {planFeatures.map((f) => (
             <View key={f} style={styles.featRow}>

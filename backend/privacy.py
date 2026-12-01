@@ -50,7 +50,7 @@ def register(router, *, db, get_user, cancel_stripe, logger):
                 await cancel_stripe(raw["stripe_subscription_id"])
             except Exception as ex:
                 logger.error(f"delete {uid}: cancel stripe failed: {ex}")
-                raise HTTPException(400, "Couldn't cancel your card subscription. Please try again in a minute.")
+                raise HTTPException(400, "Couldn't cancel your subscription. Please try again in a minute.")
         if raw.get("apple_refresh_token"):
             try:
                 await apple_auth.revoke(raw["apple_refresh_token"], raw.get("apple_client_id") or apple_auth.audiences()[0])

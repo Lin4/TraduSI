@@ -64,7 +64,7 @@ export default function DeleteAccount() {
 
         <Text style={styles.section}>Subscriptions</Text>
         <View style={styles.card}>
-          {plan.source === "stripe" ? <Text style={[styles.rowText, { marginBottom: spacing.sm }]}>Your card subscription is cancelled automatically.</Text> : null}
+          {Platform.OS !== "ios" && plan.source === "stripe" ? <Text style={[styles.rowText, { marginBottom: spacing.sm }]}>Your card subscription is cancelled automatically.</Text> : null}
           <Text style={styles.rowText}>
             {plan.source === "app_store" ? "You subscribe through the App Store. " : ""}
             Deleting your account doesn&apos;t cancel an App Store subscription. Cancel it in your Apple ID settings so you&apos;re not charged again.

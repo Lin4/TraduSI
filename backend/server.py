@@ -506,7 +506,7 @@ async def set_plan(req: PlanReq, authorization: Optional[str] = Header(default=N
     if req.plan not in ("free", "simple", "advance", "expert"):
         raise HTTPException(status_code=400, detail="Invalid plan")
     if req.plan != "free":
-        raise HTTPException(status_code=402, detail="Paid plans require checkout (card, Apple Pay, Google Pay, PayPal or App Store)")
+        raise HTTPException(status_code=402, detail="Paid plans are bought from the Plans screen.")
     await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"plan": "free", "plan_source": None, "plan_expires_at": None}})
     await billing.log_plan_event(db, user["user_id"], "free", "user")
     return {"ok": True, "plan": req.plan}

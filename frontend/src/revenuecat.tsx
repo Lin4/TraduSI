@@ -22,6 +22,8 @@ export const rcEnabled = Platform.OS !== "web" || __DEV__; // web preview uses t
 export const rcSimulated = Platform.OS === "web" || __DEV__; // Test Store purchases are simulated
 // Expo Go can't charge an Apple ID: RevenueCat only simulates purchases there (Test Store products)
 export const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+// Only real App Store / Play purchases (TestFlight sandbox included) unlock a plan; Test Store ones never do
+const rcRealStore = rcEnabled && !rcSimulated && !inExpoGo;
 
 function getRevenueCatApiKey() {
   if (!REVENUECAT_TEST_API_KEY || !REVENUECAT_IOS_API_KEY || !REVENUECAT_ANDROID_API_KEY) {
@@ -89,7 +91,8 @@ function useSubscriptionContext() {
 
   // Which tier is active: map the active product back to its package lookup key
   const rcTier = useMemo(() => {
-    if (!isSubscribed) return null;
+    const ent = info?.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER];
+    if (!ent || !rcRealStore || ent.store === "TEST_STORE") return null;
     const active = new Set(info?.activeSubscriptions || []);
     let best: "simple" | "advance" | "expert" | null = null;
     const rank = { simple: 1, advance: 2, expert: 3 };
@@ -98,7 +101,7 @@ function useSubscriptionContext() {
       if (t && active.has(pkg.product.identifier) && (!best || rank[t] > rank[best])) best = t;
     }
     return best || "simple";
-  }, [isSubscribed, info, offeringsQuery.data]);
+  }, [info, offeringsQuery.data]);
 
   useEffect(() => { setStoreTier(rcTier); }, [rcTier]);
 

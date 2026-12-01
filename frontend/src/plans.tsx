@@ -32,13 +32,13 @@ export const PLAN_CARDS = [
   { id: "expert", name: "Expert", price: 79.99, features: ["Everything in Advance", "Naked Sell Put, Sell Call, Short Strangle", "Day-trade lab", "Voice (listen & speak)", "Daily-pick push · unlimited alerts", "Ask AI · 100 questions/day (25 deep with Claude Opus)"] },
 ];
 
-/** Free plan: starts at sign-up, no card. After 7 days new screens lock; saved items stay visible. */
+/** Free plan: starts at sign-up, no payment. After 7 days new screens lock; saved items stay visible. */
 export const FREE_CARD = {
-  id: "free", name: "Free", price: 0,
-  features: ["Everything in Advance for 7 days", "Starts at sign-up · no card needed", "Then pick Simple, Advance or Expert", "After 7 days your saved portfolio & alerts stay visible"],
+  id: "free", name: "Free trial", price: 0,
+  features: ["Everything in Advance for 7 days", "Starts at sign-up · no payment needed", "Then pick Simple, Advance or Expert", "After 7 days your saved portfolio & alerts stay visible"],
 };
 
-export const tierLabel = (t: Tier) => (t === "trial" ? "Free trial" : t === "expired" ? "Trial ended" : t.charAt(0).toUpperCase() + t.slice(1));
+export const tierLabel = (t: Tier) => (t === "trial" ? "Free trial (Advance features)" : t === "expired" ? "Trial ended" : t.charAt(0).toUpperCase() + t.slice(1));
 
 export function usePlan() {
   const { user } = useAuth();

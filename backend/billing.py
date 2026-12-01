@@ -299,7 +299,7 @@ def register(api_router, *, db, get_user: Callable, logger):
                 await _cancel_sub(sid)
             except Exception as ex:
                 logger.error(f"cancel subscription {sid} failed: {ex}")
-                raise HTTPException(status_code=400, detail="Couldn't cancel your Stripe subscription. Please try again.")
+                raise HTTPException(status_code=400, detail="Couldn't cancel your subscription. Please try again.")
         await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"plan": "free", "plan_source": None, "plan_expires_at": None},
                                                                  "$unset": {"stripe_subscription_id": ""}})
         await log_plan_event(db, user["user_id"], "free", "user")

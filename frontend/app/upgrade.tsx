@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, Pressable, Platform, Modal, AppState } from "react-native";
+import { View, Text, ScrollView, Pressable, Platform, Modal, AppState, Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import Icon from "@react-native-vector-icons/feather";
 
@@ -12,7 +12,9 @@ import { ToastHost, toast } from "@/src/Toast";
 import { PLAN_CARDS, FREE_CARD, usePlan, tierLabel } from "@/src/plans";
 import { useSubscription, rcEnabled, inExpoGo, PACKAGE_TIER } from "@/src/revenuecat";
 import { colors, spacing, radius, themedStyles, useTheme } from "@/src/theme";
-import { PRIVACY_URL, TERMS_URL, openLink } from "@/src/legal";
+import { PRIVACY_URL, TERMS_URL, APPLE_SUBSCRIPTIONS_URL, openLink } from "@/src/legal";
+
+const RANK: Record<string, number> = { simple: 1, advance: 2, expert: 3 };
 
 type PlanId = "simple" | "advance" | "expert";
 
@@ -23,7 +25,8 @@ export default function Upgrade() {
   const { refresh, user } = useAuth();
   const plan = usePlan();
   const sub = useSubscription();
-  const [selected, setSelected] = useState<PlanId>("advance");
+  const params = useLocalSearchParams<{ plan?: string }>();
+  const [selected, setSelected] = useState<PlanId>((RANK[params.plan || ""] ? params.plan : "advance") as PlanId);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<any>(null);
   const pendingSession = useRef<string | null>(null);
@@ -44,6 +47,10 @@ export default function Upgrade() {
     return `${intro.periodNumberOfUnits}-${unit}`;
   };
   const trial = trialFor(rcPackage);
+  // App Store subscribers change plans through Apple: a lower plan starts at the next renewal
+  const viaApple = plan.source === "app_store";
+  const isCurrentApple = viaApple && plan.tier === selected;
+  const switchingDown = viaApple && RANK[selected] < (RANK[plan.tier] || 0);
 
   const verifyStripe = async (sid: string) => {
     for (let i = 0; i < 8; i++) {
@@ -83,7 +90,8 @@ export default function Upgrade() {
     setConfirm(null);
     try {
       await sub.purchase(rcPackage);
-      toast(`${selected} plan active`, "success");
+      const name = selected.charAt(0).toUpperCase() + selected.slice(1);
+      toast(switchingDown ? `Done. Apple switches you to ${name} at your next renewal date.` : `${name} plan active`, "success");
     } catch (e: any) {
       if (e?.userCancelled) return;
       toast(e?.message === "identity_not_ready" ? "Account not linked to App Store yet — try again in a moment" : e?.message || "Purchase failed", "error");
@@ -156,8 +164,9 @@ export default function Upgrade() {
         {appleStore ? (
           <View>
             {rcPackage ? (
-              <Button testID="pay-apple" label={trial ? `Start ${trial} free trial` : `Subscribe with Apple · ${rcPackage.product.priceString}/mo`}
-                onPress={() => setConfirm(rcPackage)} loading={sub.isPurchasing} disabled={!sub.identityReady} />
+              <Button testID="pay-apple"
+                label={isCurrentApple ? "Your current plan" : trial ? `Start ${trial} free trial` : viaApple ? `Switch to ${selected} · ${rcPackage.product.priceString}/mo` : `Subscribe with Apple · ${rcPackage.product.priceString}/mo`}
+                onPress={() => setConfirm(rcPackage)} loading={sub.isPurchasing} disabled={!sub.identityReady || isCurrentApple} />
             ) : sub.isLoading || sub.isFetching ? (
               <Button testID="pay-apple-loading" label="Loading App Store prices…" loading disabled />
             ) : (
@@ -167,10 +176,16 @@ export default function Upgrade() {
               </View>
             )}
             {!sub.identityReady && rcPackage ? <Text style={styles.warn}>Linking your account to the App Store…</Text> : null}
+            {switchingDown ? <Text testID="apple-downgrade-note" style={styles.hint}>You keep {tierLabel(plan.tier)} until your next renewal date, then Apple switches you to {selected}.</Text> : null}
             <Text testID="apple-terms" style={styles.hint}>
               {trial ? `Free for ${trial === "1-week" ? "1 week" : trial}, then ${rcPackage?.product.priceString}/month. ` : ""}Payment is charged to your Apple ID {trial ? "when the free trial ends" : "when you confirm"}. Plans renew every month at the price shown unless cancelled at least 24 hours before the end of the current period. Manage or cancel in Settings › your name › Subscriptions.
             </Text>
             <Pressable testID="restore-purchases" onPress={restore} style={styles.link}><Text style={styles.linkText}>Restore purchases</Text></Pressable>
+            {viaApple ? (
+              <Pressable testID="manage-apple-subs" onPress={() => Linking.openURL(APPLE_SUBSCRIPTIONS_URL).catch(() => {})} style={styles.link}>
+                <Text style={styles.linkText}>Manage or cancel your App Store subscription</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
         {showStripe ? (
@@ -185,7 +200,9 @@ export default function Upgrade() {
           <Text style={styles.hint}>·</Text>
           <Pressable testID="upgrade-privacy" onPress={() => openLink(PRIVACY_URL)} style={styles.link} accessibilityRole="link"><Text style={styles.linkText}>Privacy Policy</Text></Pressable>
         </View>
-        {plan.source && plan.tier !== "trial" ? <Text style={styles.hint}>Billing via {plan.source === "app_store" ? "App Store" : plan.source}{plan.renewsAt ? ` · renews ${new Date(plan.renewsAt).toLocaleDateString()}` : ""}. Signed in as {user?.email}.</Text> : null}
+        {plan.source && plan.tier !== "trial" && (viaApple || Platform.OS !== "ios") ? ( // iPhone never names outside payment
+          <Text style={styles.hint}>Billing via {viaApple ? "App Store" : plan.source}{plan.renewsAt ? ` · renews ${new Date(plan.renewsAt).toLocaleDateString()}` : ""}. Signed in as {user?.email}.</Text>
+        ) : null}
       </ScrollView>
 
       <Modal visible={!!confirm} transparent animationType="fade" onRequestClose={() => setConfirm(null)}>
